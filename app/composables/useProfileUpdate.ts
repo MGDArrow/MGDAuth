@@ -1,4 +1,7 @@
 // app/composables/useProfileUpdate.ts
+// ВАЖНО: composable async, потому что мы await-им useFetch —
+// иначе поля формы (name/email/phone) захватываются из null
+// до завершения запроса. На client nav это даёт пустые поля.
 
 interface Profile {
   id: string
@@ -11,10 +14,10 @@ interface Profile {
   hasPassword: boolean
 }
 
-export function useProfileUpdate() {
+export async function useProfileUpdate() {
   const { fetchUser } = useAuth()
 
-  const { data: profile, refresh } = useFetch<Profile>('/api/account/profile')
+  const { data: profile, refresh } = await useFetch<Profile>('/api/account/profile')
 
   const name = ref(profile.value?.name || '')
   const email = ref(profile.value?.email || '')

@@ -6,7 +6,7 @@ const {
   loading: profileLoading, msg: profileMsg, error: profileError,
   phoneError, emailError, emailPasswordError,
   emailChanged, save: saveProfile,
-} = useProfileUpdate()
+} = await useProfileUpdate()
 
 const {
   currentPassword, newPassword, newPassword2,
