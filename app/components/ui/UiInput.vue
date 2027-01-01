@@ -1,12 +1,16 @@
 <template>
   <div class="ui-input-wrap" :class="{ 'ui-input-wrap--error': !!error }">
     <input
+      :id="id"
+      :name="name"
       :type="type"
       :value="modelValue"
       :placeholder="placeholder"
       :disabled="disabled"
-      class="ui-input"
+      :autocomplete="autocomplete"
+      :aria-label="ariaLabel"
       :aria-invalid="!!error"
+      class="ui-input"
       @input="onInput"
     />
     <span v-if="error" class="ui-input__error">{{ error }}</span>
@@ -16,10 +20,18 @@
 <script setup lang="ts">
 interface Props {
   modelValue: string
-  type?: 'text' | 'search' | 'password' | 'email'
+  type?: 'text' | 'search' | 'password' | 'email' | 'tel'
   placeholder?: string
   disabled?: boolean
   error?: string
+  /** Атрибут name — используется браузером для autocomplete и семантики формы */
+  name?: string
+  /** Подсказка автозаполнения — critical для UX и SEO (mobile-friendly) */
+  autocomplete?: string
+  /** Явный id — чтобы связать с внешним <label for=""> */
+  id?: string
+  /** ARIA-метка для скринридеров, когда нет видимого label */
+  ariaLabel?: string
 }
 
 withDefaults(defineProps<Props>(), {
@@ -27,6 +39,10 @@ withDefaults(defineProps<Props>(), {
   placeholder: '',
   disabled: false,
   error: '',
+  name: undefined,
+  autocomplete: undefined,
+  id: undefined,
+  ariaLabel: undefined,
 })
 
 const emit = defineEmits<{

@@ -10,9 +10,31 @@ const {
     <h1 class="login-form__title">Вход</h1>
     <p class="login-form__subtitle">Войдите, чтобы продолжить</p>
 
-    <form class="login-form__body" @submit.prevent="onSubmit" novalidate>
-      <UiInput v-model="email" type="email" placeholder="Email" :error="emailError" />
-      <UiInput v-model="password" type="password" placeholder="Пароль" :error="passwordError" />
+    <form
+      class="login-form__body"
+      @submit.prevent="onSubmit"
+      novalidate
+      method="post"
+      action="/api/auth/login"
+    >
+      <UiInput
+        v-model="email"
+        type="email"
+        name="email"
+        autocomplete="username"
+        placeholder="Email"
+        aria-label="Email"
+        :error="emailError"
+      />
+      <UiInput
+        v-model="password"
+        type="password"
+        name="password"
+        autocomplete="current-password"
+        placeholder="Пароль"
+        aria-label="Пароль"
+        :error="passwordError"
+      />
 
       <p v-if="error" class="login-form__error">{{ error }}</p>
 

@@ -18,12 +18,56 @@ const route = useRoute()
         После регистрации попросите администратора выдать вам роли на сайтах.
       </p>
 
-      <form class="register__form" @submit.prevent="onSubmit" novalidate>
-        <UiInput v-model="name" placeholder="Имя" />
-        <UiInput v-model="email" type="email" placeholder="Email" :error="emailError" />
-        <UiInput v-model="phone" placeholder="Телефон (необязательно)" :error="phoneError" />
-        <UiInput v-model="password" type="password" placeholder="Пароль (минимум 8 символов)" :error="passwordError" />
-        <UiInput v-model="password2" type="password" placeholder="Повторите пароль" :error="password2Error" />
+      <form
+        class="register__form"
+        @submit.prevent="onSubmit"
+        novalidate
+        method="post"
+        action="/api/auth/register"
+      >
+        <UiInput
+          v-model="name"
+          name="name"
+          autocomplete="name"
+          placeholder="Имя"
+          aria-label="Имя"
+        />
+        <UiInput
+          v-model="email"
+          type="email"
+          name="email"
+          autocomplete="email"
+          placeholder="Email"
+          aria-label="Email"
+          :error="emailError"
+        />
+        <UiInput
+          v-model="phone"
+          type="tel"
+          name="phone"
+          autocomplete="tel"
+          placeholder="Телефон (необязательно)"
+          aria-label="Телефон"
+          :error="phoneError"
+        />
+        <UiInput
+          v-model="password"
+          type="password"
+          name="password"
+          autocomplete="new-password"
+          placeholder="Пароль (минимум 8 символов)"
+          aria-label="Пароль"
+          :error="passwordError"
+        />
+        <UiInput
+          v-model="password2"
+          type="password"
+          name="password2"
+          autocomplete="new-password"
+          placeholder="Повторите пароль"
+          aria-label="Повторите пароль"
+          :error="password2Error"
+        />
 
         <p v-if="error" class="register__error">{{ error }}</p>
 
@@ -94,14 +138,5 @@ const route = useRoute()
       &:hover { color: var(--color-primary-700); }
     }
   }
-}
-.strength {
-  display: flex; align-items: center; gap: 8px; font-size: 11px; color: var(--color-text-muted);
-  &__bar { flex: 1; height: 4px; background: var(--color-bg-muted); border-radius: 2px; overflow: hidden; }
-  &__fill { height: 100%; width: 0; transition: width 200ms, background 200ms; background: var(--color-error-500); }
-  &[data-level='1'] .strength__fill { width: 25%; background: var(--color-error-500); }
-  &[data-level='2'] .strength__fill { width: 50%; background: #eab308; }
-  &[data-level='3'] .strength__fill { width: 75%; background: var(--color-primary-500); }
-  &[data-level='4'] .strength__fill { width: 100%; background: var(--color-primary-500); }
 }
 </style>

@@ -16,8 +16,34 @@ const {
         администратором при первой инициализации.
       </p>
       <form class="force__form" @submit.prevent="submit" novalidate>
-        <UiInput v-model="password" type="password" placeholder="Новый пароль" :error="passwordError" />
-        <UiInput v-model="password2" type="password" placeholder="Повторите пароль" :error="password2Error" />
+        <label class="field">
+          <span class="field__label">
+            Новый пароль
+            <span class="field__hint">— минимум 8 символов</span>
+          </span>
+          <UiInput
+            v-model="password"
+            type="password"
+            name="password"
+            autocomplete="new-password"
+            placeholder="Минимум 8 символов"
+            :error="passwordError"
+          />
+        </label>
+        <label class="field">
+          <span class="field__label">
+            Повторите пароль
+            <span class="field__hint">— чтобы убедиться, что не опечатались</span>
+          </span>
+          <UiInput
+            v-model="password2"
+            type="password"
+            name="password2"
+            autocomplete="new-password"
+            placeholder="Введите новый пароль ещё раз"
+            :error="password2Error"
+          />
+        </label>
         <p v-if="error" class="force__error">{{ error }}</p>
         <UiButton type="submit" :loading="loading" block>Сменить пароль</UiButton>
       </form>
@@ -58,6 +84,23 @@ const {
     border-radius: var(--radius-md);
     color: var(--color-error-500);
     font-size: var(--font-size-sm);
+  }
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+
+  &__label {
+    font-size: var(--font-size-sm);
+    font-weight: var(--font-weight-medium);
+    color: var(--color-text-secondary);
+  }
+
+  &__hint {
+    color: var(--color-text-muted);
+    font-weight: var(--font-weight-regular);
   }
 }
 </style>

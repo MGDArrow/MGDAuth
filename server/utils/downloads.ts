@@ -1,6 +1,7 @@
 // server/utils/downloads.ts
 // Версия: с hasAnyRole, isLoggedInNoAccess, AuthAccessNotice.vue,
-// no-access.vue, middleware/guest.ts.
+// no-access.vue, middleware/guest.ts, правильными /api/oidc/* путями
+// и OIDC RP-Initiated Logout.
 
 export interface DownloadFile {
   title: string
@@ -42,6 +43,12 @@ export function useAuth() {
     )
   }
 
+  /**
+   * Полный OIDC-логаут (RP-Initiated Logout):
+   *  1) клиентский /api/auth/logout чистит свои cookie
+   *  2) редирект на auth-сервер /api/oidc/end_session (сбрасывает SSO-сессию)
+   *  3) auth-сервер возвращает обратно на siteUrl
+   */
   function logout() {
     navigateTo('/api/auth/logout', { external: true })
   }
@@ -145,7 +152,7 @@ export default defineEventHandler(async (event) => {
 
   return sendRedirect(
     event,
-    config.public.authServerUrl + '/oidc/authorize?' + params.toString(),
+    config.public.authServerUrl + '/api/oidc/authorize?' + params.toString(),
   )
 })`
 
@@ -181,14 +188,14 @@ export default defineEventHandler(async (event) => {
     code_verifier: codeVerifier || '',
   })
 
-  const tokens = await $fetch<any>(config.public.authServerUrl + '/oidc/token', {
+  const tokens = await $fetch<any>(config.public.authServerUrl + '/api/oidc/token', {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     body: body.toString(),
   })
 
   const jwks = createRemoteJWKSet(
-    new URL(config.public.authServerUrl + '/oidc/jwks.json'),
+    new URL(config.public.authServerUrl + '/api/oidc/jwks.json'),
   )
   const { payload } = await jwtVerify(tokens.id_token, jwks, {
     issuer: config.public.authServerUrl,
@@ -254,7 +261,7 @@ async function refreshTokens(
   })
 
   const response = await $fetch<any>(
-    config.public.authServerUrl + '/oidc/token',
+    config.public.authServerUrl + '/api/oidc/token',
     {
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
@@ -263,7 +270,7 @@ async function refreshTokens(
   )
 
   const jwks = createRemoteJWKSet(
-    new URL(config.public.authServerUrl + '/oidc/jwks.json'),
+    new URL(config.public.authServerUrl + '/api/oidc/jwks.json'),
   )
   const { payload } = await jwtVerify(response.id_token, jwks, {
     issuer: config.public.authServerUrl,
@@ -290,9 +297,24 @@ async function refreshTokens(
 // ─── server/api/auth/logout.get.ts ─────────────────────────────
 const LOGOUT_GET_TS = `import { clearAuthTokens } from '~~/server/utils/auth-cookies'
 
+/**
+ * Полный OIDC-логаут (RP-Initiated Logout):
+ *  - чистим свои cookie
+ *  - редиректим на auth-сервер /api/oidc/end_session
+ *  - auth-сервер сбрасывает SSO-сессию и возвращает на главную сайта
+ */
 export default defineEventHandler((event) => {
+  const config = useRuntimeConfig(event)
   clearAuthTokens(event)
-  return sendRedirect(event, '/')
+
+  const params = new URLSearchParams({
+    post_logout_redirect_uri: config.public.siteUrl,
+  })
+
+  return sendRedirect(
+    event,
+    config.public.authServerUrl + '/api/oidc/end_session?' + params.toString(),
+  )
 })`
 
 // ─── middleware/auth.ts ────────────────────────────────────────
@@ -594,7 +616,7 @@ const README_MD = [
   '| `server/api/auth/login.get.ts` | Редирект на auth-сервер (PKCE + state + nonce) |',
   '| `server/api/auth/callback.get.ts` | Обмен code → tokens, валидация id_token по JWKS |',
   '| `server/api/auth/me.get.ts` | Текущий пользователь + авто-refresh |',
-  '| `server/api/auth/logout.get.ts` | Очистка cookie |',
+  '| `server/api/auth/logout.get.ts` | OIDC RP-Initiated Logout (чистит cookie + редиректит на end_session) |',
   '| `middleware/auth.ts` | Только для залогиненных |',
   '| `middleware/manager.ts` | MANAGER / ADMIN; без ролей → /no-access |',
   '| `middleware/guest.ts` | Только для неавторизованных (для /login) |',
@@ -647,10 +669,35 @@ const README_MD = [
   '| `user` | Реактивный `SiteAuthUser | null` |',
   '| `fetchUser()` | Загрузить пользователя с `/api/auth/me` |',
   '| `login(returnTo?)` | Редирект на auth-сервер |',
-  '| `logout()` | Чистит cookie |',
+  '| `logout()` | Полный OIDC-логаут (клиент + auth-сервер) |',
   '| `hasRole(role)` | Есть ли конкретная роль на этом сайте |',
   '| `hasAnyRole()` | Есть ли хоть какая-то роль на этом сайте |',
   '| `isLoggedInNoAccess` | Залогинен, но ролей нет → показать «обратитесь к админу» |',
+  '',
+  '### 🚪 Кнопка «Выйти» — полный OIDC-логаут',
+  '',
+  'Просто вызовите `logout()` из `useAuth`. Под капотом:',
+  '',
+  '1. Клиент делает `navigateTo(\'/api/auth/logout\', { external: true })`.',
+  '2. Клиентский `/api/auth/logout` чистит httpOnly-cookie и делает',
+  '   `sendRedirect` на `${AUTH_SERVER}/api/oidc/end_session?post_logout_redirect_uri=${SITE_URL}`.',
+  '3. Auth-сервер сбрасывает SSO-сессию (единый вход) и редиректит',
+  '   обратно на сайт — на главную.',
+  '',
+  'В компоненте `AuthUserMenu` это уже встроено. Если делаете свою кнопку:',
+  '',
+  '```vue',
+  '<script setup lang="ts">',
+  'const { logout } = useAuth()',
+  '</script>',
+  '<template>',
+  '  <button @click="logout">Выйти</button>',
+  '</template>',
+  '```',
+  '',
+  'Один клик → разлогинены и на этом сайте, и на auth-сервере. Если',
+  'пользователь зайдёт на другой сайт, где та же SSO-сессия была активна,',
+  'она тоже станет недействительной — потребуется войти заново.',
   '',
   '### Плашка в шапке',
   '',
@@ -710,6 +757,15 @@ const README_MD = [
   '- Refresh-token ротируется при каждом обновлении.',
   '- При replay — auth-сервер отзывает все токены на этот сайт.',
   '',
+  '## 🔗 OIDC-эндпоинты auth-сервера',
+  '',
+  '- authorize: `${AUTH_SERVER}/api/oidc/authorize`',
+  '- token: `${AUTH_SERVER}/api/oidc/token`',
+  '- jwks: `${AUTH_SERVER}/api/oidc/jwks.json`',
+  '- userinfo: `${AUTH_SERVER}/api/oidc/userinfo`',
+  '- end_session: `${AUTH_SERVER}/api/oidc/end_session`',
+  '- discovery: `${AUTH_SERVER}/.well-known/openid-configuration`',
+  '',
   '## 🐛 Troubleshooting',
   '',
   '| Симптом | Причина |',
@@ -718,11 +774,7 @@ const README_MD = [
   '| `invalid_client` | Неверные `NUXT_OIDC_CLIENT_ID/SECRET`. |',
   '| Пустой `user` | `NUXT_PUBLIC_SITE_URL` ≠ `redirect_uri` в админке. |',
   '| `Refresh failed` | Refresh-token истёк (30 дн.) или отозван. |',
-  '',
-  '## 📚 См. также',
-  '',
-  '- OIDC Discovery: `<authServerUrl>/.well-known/openid-configuration`',
-  '- JWKS: `<authServerUrl>/oidc/jwks.json`',
+  '| После logout не возвращает на сайт | `post_logout_redirect_uri` не в `redirect_uris` ни одного активного сайта. |',
 ].join('\n')
 
 // ─── Реестр ────────────────────────────────────────────────────
@@ -764,7 +816,7 @@ export const DOWNLOADS: Record<string, DownloadFile> = {
   },
   'server-api-auth-logout.get.ts': {
     title: 'server/api/auth/logout.get.ts',
-    description: 'Выход из системы на сайте',
+    description: 'OIDC RP-Initiated Logout: чистит cookie и редиректит на end_session',
     language: 'typescript',
     path: 'server/api/auth/logout.get.ts',
     content: LOGOUT_GET_TS,
@@ -792,7 +844,7 @@ export const DOWNLOADS: Record<string, DownloadFile> = {
   },
   'AuthUserMenu.vue': {
     title: 'components/AuthUserMenu.vue',
-    description: 'Плашка профиля в шапке',
+    description: 'Плашка профиля в шапке (с кнопкой выхода, работающей через OIDC-логаут)',
     language: 'vue',
     path: 'components/AuthUserMenu.vue',
     content: AUTH_USER_MENU_VUE,

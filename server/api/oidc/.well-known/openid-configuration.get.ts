@@ -1,18 +1,19 @@
+// server/api/oidc/.well-known/openid-configuration.get.ts
 export default defineEventHandler((event) => {
   const config = useRuntimeConfig(event)
   const issuer = config.public.authServerUrl
 
   return {
     issuer,
-    authorization_endpoint: `${issuer}/oidc/authorize`,
-    token_endpoint: `${issuer}/oidc/token`,
-    userinfo_endpoint: `${issuer}/oidc/userinfo`,
-    jwks_uri: `${issuer}/oidc/jwks.json`,
-    revocation_endpoint: `${issuer}/oidc/revoke`,
-    introspection_endpoint: `${issuer}/oidc/introspect`,
-    end_session_endpoint: `${issuer}/oidc/end_session`,
+    authorization_endpoint: `${issuer}/api/oidc/authorize`,
+    token_endpoint: `${issuer}/api/oidc/token`,
+    userinfo_endpoint: `${issuer}/api/oidc/userinfo`,
+    jwks_uri: `${issuer}/api/oidc/jwks.json`,
+    revocation_endpoint: `${issuer}/api/oidc/revoke`,
+    introspection_endpoint: `${issuer}/api/oidc/introspect`,
+    end_session_endpoint: `${issuer}/api/oidc/end_session`,
     ...(process.env.ENABLE_DCR === 'true'
-      ? { registration_endpoint: `${issuer}/oidc/register` }
+      ? { registration_endpoint: `${issuer}/api/oidc/register` }
       : {}),
     response_types_supported: ['code'],
     subject_types_supported: ['public'],

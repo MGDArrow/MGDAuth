@@ -101,15 +101,34 @@ const memberSince = computed(() => {
       <form class="form" @submit.prevent="saveProfile" novalidate>
         <label class="field">
           <span class="field__label">Имя</span>
-          <UiInput v-model="name" placeholder="Как вас называть" />
+          <UiInput
+            v-model="name"
+            name="name"
+            autocomplete="name"
+            placeholder="Как вас называть"
+          />
         </label>
         <label class="field">
           <span class="field__label">Email</span>
-          <UiInput v-model="email" type="email" placeholder="email@example.com" :error="emailError" />
+          <UiInput
+            v-model="email"
+            type="email"
+            name="email"
+            autocomplete="email"
+            placeholder="email@example.com"
+            :error="emailError"
+          />
         </label>
         <label class="field">
           <span class="field__label">Телефон</span>
-          <UiInput v-model="phone" placeholder="+7 900 000-00-00" :error="phoneError" />
+          <UiInput
+            v-model="phone"
+            type="tel"
+            name="phone"
+            autocomplete="tel"
+            placeholder="+7 900 000-00-00"
+            :error="phoneError"
+          />
         </label>
         <label v-if="emailChanged" class="field">
           <span class="field__label">
@@ -119,6 +138,8 @@ const memberSince = computed(() => {
           <UiInput
             v-model="currentPasswordForEmail"
             type="password"
+            name="currentPasswordForEmail"
+            autocomplete="current-password"
             placeholder="Введите текущий пароль"
             :error="emailPasswordError"
           />
@@ -137,27 +158,44 @@ const memberSince = computed(() => {
       <h3 class="card__title">Смена пароля</h3>
       <form class="form" @submit.prevent="changePassword" novalidate>
         <label class="field">
-          <span class="field__label">Текущий пароль</span>
+          <span class="field__label">
+            Текущий пароль
+            <span class="field__hint">— тот, которым вы входите сейчас</span>
+          </span>
           <UiInput
             v-model="currentPassword"
             type="password"
+            name="currentPassword"
+            autocomplete="current-password"
+            placeholder="Введите текущий пароль"
             :error="currentPasswordError"
           />
         </label>
         <label class="field">
-          <span class="field__label">Новый пароль</span>
+          <span class="field__label">
+            Новый пароль
+            <span class="field__hint">— минимум 8 символов</span>
+          </span>
           <UiInput
             v-model="newPassword"
             type="password"
+            name="newPassword"
+            autocomplete="new-password"
             placeholder="Минимум 8 символов"
             :error="newPasswordError"
           />
         </label>
         <label class="field">
-          <span class="field__label">Повторите новый пароль</span>
+          <span class="field__label">
+            Повторите новый пароль
+            <span class="field__hint">— чтобы убедиться, что не опечатались</span>
+          </span>
           <UiInput
             v-model="newPassword2"
             type="password"
+            name="newPassword2"
+            autocomplete="new-password"
+            placeholder="Введите новый пароль ещё раз"
             :error="newPassword2Error"
           />
         </label>
@@ -185,12 +223,20 @@ const memberSince = computed(() => {
       <form v-else class="form" @submit.prevent="deleteAccount" novalidate>
         <label v-if="profile?.hasPassword" class="field">
           <span class="field__label">Пароль</span>
-          <UiInput v-model="deletePassword" type="password" placeholder="Для подтверждения" />
+          <UiInput
+            v-model="deletePassword"
+            type="password"
+            name="deletePassword"
+            autocomplete="current-password"
+            placeholder="Для подтверждения"
+          />
         </label>
         <label class="field">
           <span class="field__label">Введите DELETE для подтверждения</span>
           <UiInput
             v-model="deleteConfirm"
+            name="deleteConfirm"
+            autocomplete="off"
             placeholder="DELETE"
             :error="deleteConfirmError"
           />

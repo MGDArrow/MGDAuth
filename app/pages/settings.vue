@@ -14,11 +14,12 @@ const tabs = [
 
 <template>
   <div class="settings">
-    <nav class="settings__nav">
+    <nav class="settings__nav" aria-label="Разделы настроек">
       <NuxtLink
         v-for="t in tabs"
         :key="t.to"
         :to="t.to"
+        class="settings__tab"
         :class="{ 'tab-active': route.path === t.to }"
       >
         {{ t.label }}
@@ -34,28 +35,46 @@ const tabs = [
   max-width: 800px;
   margin: 0 auto;
 
+  /* Блок табов: жёсткая высота 40px + скрытый скроллбар,
+     чтобы на любой ширине высота блока была одинаковой */
   &__nav {
     display: flex;
+    align-items: stretch;
     gap: var(--space-1);
     margin-bottom: var(--space-6);
     border-bottom: 1px solid var(--color-border-default);
     overflow-x: auto;
+    /* Скрываем горизонтальный скроллбар — он «съедает» высоту блока */
+    scrollbar-width: none;
+    -ms-overflow-style: none;
 
-    a {
-      padding: var(--space-2) var(--space-4);
-      color: var(--color-text-secondary);
-      font-size: var(--font-size-sm);
-      font-weight: var(--font-weight-medium);
-      border-bottom: 2px solid transparent;
-      margin-bottom: -1px;
-      white-space: nowrap;
-      transition: color var(--transition-fast), border-color var(--transition-fast);
+    &::-webkit-scrollbar {
+      display: none;
+    }
+  }
 
-      &:hover { color: var(--color-text-primary); }
-      &.tab-active {
-        color: var(--color-primary-500);
-        border-bottom-color: var(--color-primary-500);
-      }
+  &__tab {
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    height: 40px;
+    padding: 0 var(--space-4);
+    color: var(--color-text-secondary);
+    font-size: var(--font-size-sm);
+    font-weight: var(--font-weight-medium);
+    line-height: 1;
+    white-space: nowrap;
+    border-bottom: 2px solid transparent;
+    margin-bottom: -1px;
+    transition: color var(--transition-fast), border-color var(--transition-fast);
+
+    &:hover {
+      color: var(--color-text-primary);
+    }
+
+    &.tab-active {
+      color: var(--color-primary-500);
+      border-bottom-color: var(--color-primary-500);
     }
   }
 }

@@ -3,6 +3,7 @@ const {
   sites, showCreate, showEdit, showSecret, newCredentials,
   form, openCreate, openEdit,
   create, saveEdit, remove, toggleActive,
+  onSlugInput, onRedirectInput,
 } = useAdminSites()
 </script>
 
@@ -48,16 +49,53 @@ const {
     <!-- Модалка создания -->
     <UiModal v-model="showCreate" title="Создать сайт" size="sm">
       <form class="form" @submit.prevent="create">
-        <UiInput v-model="form.name" placeholder="Название" />
-        <UiInput v-model="form.slug" placeholder="Slug (например: site1)" />
-        <UiInput v-model="form.domain" placeholder="Домен (например: site1.com)" />
+        <label class="form__field">
+          <span class="form__field-label">Название</span>
+          <UiInput
+            v-model="form.name"
+            name="siteName"
+            autocomplete="off"
+            placeholder="Например: My Site"
+          />
+        </label>
 
-        <textarea
-          v-model="form.redirectUrisText"
-          class="textarea"
-          rows="4"
-          placeholder="Redirect URIs (по одному на строку)&#10;https://site1.com/api/auth/callback"
-        />
+        <label class="form__field">
+          <span class="form__field-label">
+            Slug
+            <span class="form__field-hint">— формируется из названия, можно изменить</span>
+          </span>
+          <UiInput
+            :model-value="form.slug"
+            @update:model-value="onSlugInput"
+            name="siteSlug"
+            autocomplete="off"
+            placeholder="my-site"
+          />
+        </label>
+
+        <label class="form__field">
+          <span class="form__field-label">Домен</span>
+          <UiInput
+            v-model="form.domain"
+            name="siteDomain"
+            autocomplete="off"
+            placeholder="например: site1.com"
+          />
+        </label>
+
+        <label class="form__field">
+          <span class="form__field-label">
+            Redirect URIs
+            <span class="form__field-hint">— по одному на строку; подставляется из домена</span>
+          </span>
+          <textarea
+            :value="form.redirectUrisText"
+            class="textarea"
+            rows="4"
+            placeholder="https://site1.com/api/auth/callback"
+            @input="(e) => onRedirectInput((e.target as HTMLTextAreaElement).value)"
+          />
+        </label>
 
         <div class="form__actions">
           <UiButton variant="secondary" @click="showCreate = false">Отмена</UiButton>
@@ -156,6 +194,23 @@ const {
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
+
+  &__field {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+  }
+
+  &__field-label {
+    font-size: var(--font-size-sm);
+    font-weight: var(--font-weight-medium);
+    color: var(--color-text-secondary);
+  }
+
+  &__field-hint {
+    color: var(--color-text-muted);
+    font-weight: var(--font-weight-regular);
+  }
 
   &__check {
     display: flex;
