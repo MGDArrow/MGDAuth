@@ -1,214 +1,30 @@
 <script setup lang="ts">
 const { fetchUser } = useAuth()
 
-interface Profile {
-  id: string
-  email: string | null
-  name: string | null
-  phone: string | null
-  emailVerified: boolean
-  isMainAdmin: boolean
-  createdAt: string
-  hasPassword: boolean
-}
+const {
+  profile, name, email, phone, currentPasswordForEmail,
+  loading: profileLoading, msg: profileMsg, error: profileError,
+  phoneError, emailError, emailPasswordError,
+  emailChanged, save: saveProfile,
+} = useProfileUpdate()
 
-const { data: profile, refresh } = await useFetch<Profile>('/api/account/profile')
+const {
+  currentPassword, newPassword, newPassword2,
+  loading: passwordLoading, msg: passwordMsg, error: passwordError,
+  currentPasswordError, newPasswordError, newPassword2Error,
+  change: changePassword,
+} = useProfilePassword()
 
-const name = ref(profile.value?.name || '')
-const email = ref(profile.value?.email || '')
-const phone = ref(profile.value?.phone || '')
-const currentPasswordForEmail = ref('')
+const {
+  show: showDelete, password: deletePassword, confirmText: deleteConfirm,
+  loading: deleteLoading, error: deleteError, confirmError: deleteConfirmError,
+  remove: deleteAccount,
+} = useProfileDelete()
 
-const profileLoading = ref(false)
-const profileMsg = ref('')
-const profileError = ref('')
-const phoneError = ref('')
-const emailError = ref('')
-const emailPasswordError = ref('')
-
-const currentPassword = ref('')
-const newPassword = ref('')
-const newPassword2 = ref('')
-const passwordLoading = ref(false)
-const passwordMsg = ref('')
-const passwordError = ref('')
-const currentPasswordError = ref('')
-const newPasswordError = ref('')
-const newPassword2Error = ref('')
-
-const showDelete = ref(false)
-const deletePassword = ref('')
-const deleteConfirm = ref('')
-const deleteLoading = ref(false)
-const deleteError = ref('')
-const deleteConfirmError = ref('')
-
+// Ресенд письма — тривиальная операция, оставляем в компоненте
 const resendLoading = ref(false)
 const resendMsg = ref('')
 const resendError = ref('')
-
-const emailChanged = computed(
-  () => (email.value || '').trim().toLowerCase() !== (profile.value?.email || '').toLowerCase(),
-)
-
-const initials = computed(() => {
-  const source = profile.value?.name || profile.value?.email || ''
-  if (!source) return '?'
-  const parts = source.split(/[\s@._-]+/).filter(Boolean)
-  if (parts.length >= 2) return (parts[0][0] + parts[1][0]).toUpperCase()
-  return source.slice(0, 2).toUpperCase()
-})
-
-const memberSince = computed(() => {
-  if (!profile.value?.createdAt) return ''
-  return new Date(profile.value.createdAt).toLocaleDateString('ru-RU')
-})
-
-watch(emailChanged, (changed) => {
-  if (!changed) {
-    currentPasswordForEmail.value = ''
-    emailPasswordError.value = ''
-  }
-})
-
-async function saveProfile() {
-  profileError.value = ''
-  profileMsg.value = ''
-  phoneError.value = ''
-  emailError.value = ''
-  emailPasswordError.value = ''
-
-  let ok = true
-
-  const trimmedEmail = (email.value || '').trim()
-  if (!trimmedEmail) {
-    emailError.value = 'Email обязателен'
-    ok = false
-  } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
-    emailError.value = 'Некорректный email'
-    ok = false
-  }
-
-  const trimmedPhone = (phone.value || '').trim()
-  if (trimmedPhone && !/^[+\d][\d\s\-()]{6,19}$/.test(trimmedPhone)) {
-    phoneError.value = 'Некорректный телефон'
-    ok = false
-  }
-
-  if (emailChanged.value && !currentPasswordForEmail.value) {
-    emailPasswordError.value = 'Введите текущий пароль для смены email'
-    ok = false
-  }
-
-  if (!ok) return
-
-  profileLoading.value = true
-  try {
-    await $fetch('/api/account/profile', {
-      method: 'PATCH',
-      body: {
-        name: name.value,
-        email: trimmedEmail,
-        phone: trimmedPhone,
-        currentPassword: emailChanged.value ? currentPasswordForEmail.value : undefined,
-      },
-    })
-    profileMsg.value = 'Профиль обновлён'
-    currentPasswordForEmail.value = ''
-    await refresh()
-    await fetchUser()
-  } catch (e: any) {
-    const code = e?.statusCode || e?.data?.statusCode
-    const msg = e?.data?.message || e?.message || ''
-
-    if (code === 401 && msg.toLowerCase().includes('парол')) {
-      emailPasswordError.value = 'Неверный пароль'
-    } else if (code === 400 && msg.toLowerCase().includes('email')) {
-      emailError.value = msg
-    } else {
-      profileError.value = msg || 'Ошибка сохранения'
-    }
-  } finally {
-    profileLoading.value = false
-  }
-}
-
-async function changePassword() {
-  passwordError.value = ''
-  passwordMsg.value = ''
-  currentPasswordError.value = ''
-  newPasswordError.value = ''
-  newPassword2Error.value = ''
-
-  let ok = true
-
-  if (!currentPassword.value) {
-    currentPasswordError.value = 'Введите текущий пароль'
-    ok = false
-  }
-  if (!newPassword.value) {
-    newPasswordError.value = 'Введите новый пароль'
-    ok = false
-  } else {
-    const err = validatePassword(newPasswordError.value)
-  if (err) {
-    newPasswordError.value = err
-    ok = false
-  }
-  }
-  if (newPassword.value !== newPassword2.value) {
-    newPassword2Error.value = 'Пароли не совпадают'
-    ok = false
-  }
-
-  if (!ok) return
-
-  passwordLoading.value = true
-  try {
-    await $fetch('/api/account/password', {
-      method: 'PATCH',
-      body: { currentPassword: currentPassword.value, newPassword: newPassword.value },
-    })
-    passwordMsg.value = 'Пароль изменён. Остальные сессии закрыты.'
-    currentPassword.value = ''
-    newPassword.value = ''
-    newPassword2.value = ''
-  } catch (e: any) {
-    const code = e?.statusCode || e?.data?.statusCode
-    const msg = e?.data?.message || e?.message || ''
-
-    if (code === 401) {
-      currentPasswordError.value = 'Неверный текущий пароль'
-    } else {
-      passwordError.value = msg || 'Не удалось изменить пароль'
-    }
-  } finally {
-    passwordLoading.value = false
-  }
-}
-
-async function deleteAccount() {
-  deleteError.value = ''
-  deleteConfirmError.value = ''
-
-  if (deleteConfirm.value !== 'DELETE') {
-    deleteConfirmError.value = 'Введите DELETE для подтверждения'
-    return
-  }
-
-  deleteLoading.value = true
-  try {
-    await $fetch('/api/account/delete', {
-      method: 'POST',
-      body: { password: deletePassword.value, confirm: deleteConfirm.value },
-    })
-    await navigateTo('/')
-  } catch (e: any) {
-    deleteError.value = e?.data?.message || e?.message || 'Не удалось удалить аккаунт'
-  } finally {
-    deleteLoading.value = false
-  }
-}
 
 async function resendVerification() {
   resendError.value = ''
@@ -223,6 +39,19 @@ async function resendVerification() {
     resendLoading.value = false
   }
 }
+
+const initials = computed(() => {
+  const source = profile.value?.name || profile.value?.email || ''
+  if (!source) return '?'
+  const parts = source.split(/[\s@._-]+/).filter(Boolean)
+  if (parts.length >= 2) return (parts[0][0] + parts[1][0]).toUpperCase()
+  return source.slice(0, 2).toUpperCase()
+})
+
+const memberSince = computed(() => {
+  if (!profile.value?.createdAt) return ''
+  return new Date(profile.value.createdAt).toLocaleDateString('ru-RU')
+})
 </script>
 
 <template>

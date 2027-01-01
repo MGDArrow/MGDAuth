@@ -1,130 +1,31 @@
 <script setup lang="ts">
 const route = useRoute()
-const { data: profile, refresh: refreshProfile } = await useFetch<any>('/api/account/profile')
-const { data: passkeys, refresh: refreshPasskeys } = await useFetch<any[]>('/api/account/passkeys')
+const { data: profile } = await useFetch<any>('/api/account/profile')
 
-/* 🆕 Баннер: попал сюда по редиректу из /admin (требуется настроить MFA) */
 const mfaRequired = computed(() => route.query.mfaRequired === '1')
-
-/* 🆕 Куда вернуться после настройки MFA (пробрасывается из middleware/admin) */
 const returnTo = computed(() => {
   const v = route.query.return_to
   if (typeof v === 'string' && v.startsWith('/')) return v
   return null
 })
 
-/* ─── TOTP ────────────────────────────────────────────────── */
-const totpSetup = ref<{ secret: string; qr: string; otpauthUrl: string } | null>(null)
-const totpCode = ref('')
-const totpLoading = ref(false)
-const totpError = ref('')
+const {
+  setup: totpSetup, code: totpCode, loading: totpLoading, error: totpError,
+  showDisable, disableCode, enabled: totpEnabled,
+  setupTotp, enableTotp, disableTotp,
+} = useTotp()
 
-const totpEnabled = computed(() => profile.value?.hasTotp ?? false)
+const {
+  codes: recoveryCodes, showForm: recoveryShowForm,
+  code: recoveryCode, loading: recoveryLoading, error: recoveryError,
+  generate: generateRecovery,
+} = useRecoveryCodes()
 
-const showDisable = ref(false)
-const disableCode = ref('')
+const {
+  passkeys, name: passkeyName, loading: passkeyLoading, error: passkeyError,
+  add: addPasskey, remove: removePasskey,
+} = usePasskeys()
 
-async function setupTotp() {
-  totpError.value = ''
-  totpLoading.value = true
-  try {
-    totpSetup.value = await $fetch<any>('/api/account/totp/setup', { method: 'POST' })
-  } catch (e: any) {
-    totpError.value = e?.data?.message || 'Ошибка инициализации'
-  } finally {
-    totpLoading.value = false
-  }
-}
-
-async function enableTotp() {
-  totpError.value = ''
-  if (!totpCode.value) { totpError.value = 'Введите код'; return }
-  totpLoading.value = true
-  try {
-    await $fetch('/api/account/totp/enable', { method: 'POST', body: { code: totpCode.value } })
-    totpSetup.value = null
-    totpCode.value = ''
-    await refreshProfile()
-  } catch (e: any) {
-    totpError.value = e?.data?.message || 'Неверный код'
-  } finally {
-    totpLoading.value = false
-  }
-}
-
-async function disableTotp() {
-  totpError.value = ''
-  totpLoading.value = true
-  try {
-    await $fetch('/api/account/totp/disable', { method: 'POST', body: { code: disableCode.value } })
-    showDisable.value = false
-    disableCode.value = ''
-    await refreshProfile()
-  } catch (e: any) {
-    totpError.value = e?.data?.message || 'Неверный код'
-  } finally {
-    totpLoading.value = false
-  }
-}
-
-/* ─── Recovery codes ──────────────────────────────────────── */
-const recoveryCodes = ref<string[] | null>(null)
-const recoveryShowForm = ref(false)
-const recoveryCode = ref('')
-const recoveryLoading = ref(false)
-const recoveryError = ref('')
-
-async function generateRecovery() {
-  recoveryError.value = ''
-  if (!recoveryCode.value) { recoveryError.value = 'Введите текущий TOTP-код'; return }
-  recoveryLoading.value = true
-  try {
-    const res = await $fetch<{ codes: string[] }>('/api/account/totp/recovery-codes', {
-      method: 'POST',
-      body: { code: recoveryCode.value },
-    })
-    recoveryCodes.value = res.codes
-    recoveryShowForm.value = false
-    recoveryCode.value = ''
-  } catch (e: any) {
-    recoveryError.value = e?.data?.message || 'Неверный код'
-  } finally {
-    recoveryLoading.value = false
-  }
-}
-
-/* ─── Passkeys ────────────────────────────────────────────── */
-const passkeyName = ref('')
-const passkeyLoading = ref(false)
-const passkeyError = ref('')
-
-async function addPasskey() {
-  passkeyError.value = ''
-  passkeyLoading.value = true
-  try {
-    const { startRegistration } = await import('@simplewebauthn/browser')
-    const options = await $fetch<any>('/api/account/passkeys/register-options', { method: 'POST' })
-    const response = await startRegistration(options)
-    await $fetch('/api/account/passkeys/register-verify', {
-      method: 'POST',
-      body: { response, name: passkeyName.value || 'Passkey' },
-    })
-    passkeyName.value = ''
-    await refreshPasskeys()
-  } catch (e: any) {
-    passkeyError.value = e?.message || 'Не удалось добавить passkey'
-  } finally {
-    passkeyLoading.value = false
-  }
-}
-
-async function removePasskey(id: string) {
-  if (!confirm('Удалить passkey?')) return
-  await $fetch(`/api/account/passkeys/${id}`, { method: 'DELETE' })
-  await refreshPasskeys()
-}
-
-/* 🆕 После включения TOTP, если был редирект с mfaRequired — возвращаемся */
 watch(totpEnabled, async (enabled) => {
   if (enabled && mfaRequired.value && returnTo.value) {
     await navigateTo(returnTo.value)

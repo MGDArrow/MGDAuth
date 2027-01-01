@@ -1,92 +1,31 @@
 <script setup lang="ts">
-const route = useRoute()
-const token = computed(() => String(route.query.token || ''))
-
-type VerifyState = 'verifying' | 'success' | 'error' | 'idle'
-
-const state = ref<VerifyState>('idle')
-const errorMessage = ref('')
-const redirectIn = ref(3)
-
-let countdownTimer: ReturnType<typeof setInterval> | null = null
-
-onMounted(async () => {
-  if (!token.value) {
-    state.value = 'error'
-    errorMessage.value = 'Ссылка недействительна — отсутствует токен подтверждения.'
-    return
-  }
-
-  state.value = 'verifying'
-  try {
-    await $fetch('/api/auth/email/verify', {
-      method: 'POST',
-      body: { token: token.value },
-    })
-    state.value = 'success'
-    startCountdown()
-  } catch (e: any) {
-    state.value = 'error'
-    errorMessage.value =
-      e?.data?.message ||
-      'Не удалось подтвердить email. Возможно, ссылка истекла или уже была использована.'
-  }
-})
-
-onBeforeUnmount(() => {
-  if (countdownTimer) clearInterval(countdownTimer)
-})
-
-function startCountdown() {
-  redirectIn.value = 3
-  countdownTimer = setInterval(() => {
-    redirectIn.value--
-    if (redirectIn.value <= 0) {
-      if (countdownTimer) clearInterval(countdownTimer)
-      navigateTo('/')
-    }
-  }, 1000)
-}
-
-function resendVerification() {
-  navigateTo('/settings/profile')
-}
+const { state, errorMessage, redirectIn, resend } = useVerifyEmail()
 </script>
 
 <template>
   <div class="verify">
     <div class="verify__card">
-      <!-- Verifying -->
       <template v-if="state === 'verifying' || state === 'idle'">
         <div class="verify__spinner" />
         <h1 class="verify__title">Подтверждаем email…</h1>
         <p class="verify__lead">Это займёт пару секунд.</p>
       </template>
 
-      <!-- Success -->
       <template v-else-if="state === 'success'">
         <div class="verify__icon verify__icon--ok">✓</div>
         <h1 class="verify__title">Email подтверждён</h1>
-        <p class="verify__lead">
-          Спасибо! Ваш адрес электронной почты успешно подтверждён.
-        </p>
-        <p class="verify__hint">
-          Перенаправляем на главную через {{ redirectIn }} с…
-        </p>
+        <p class="verify__lead">Спасибо! Ваш адрес электронной почты успешно подтверждён.</p>
+        <p class="verify__hint">Перенаправляем на главную через {{ redirectIn }} с…</p>
         <UiButton @click="navigateTo('/')">На главную</UiButton>
       </template>
 
-      <!-- Error -->
       <template v-else>
         <div class="verify__icon verify__icon--error">!</div>
         <h1 class="verify__title">Не удалось подтвердить</h1>
         <p class="verify__lead">{{ errorMessage }}</p>
-
         <div class="verify__actions">
           <UiButton @click="navigateTo('/login')">Ко входу</UiButton>
-          <UiButton variant="ghost" @click="resendVerification">
-            Запросить новое письмо
-          </UiButton>
+          <UiButton variant="ghost" @click="resend">Запросить новое письмо</UiButton>
         </div>
       </template>
     </div>

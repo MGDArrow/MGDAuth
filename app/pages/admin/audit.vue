@@ -1,108 +1,8 @@
 <script setup lang="ts">
-interface Log {
-  id: string
-  action: string
-  metadata: any
-  ip: string | null
-  userAgent: string | null
-  createdAt: string
-  user: { id: string; email: string | null; name: string | null } | null
-}
-
-interface AuditResponse {
-  logs: Log[]
-  total: number
-  page: number
-  limit: number
-  totalPages: number
-}
-
-const PAGE_SIZE = 50
-
-const actionFilter = ref('')
-const page = ref(1)
-
-// Фильтр по датам — для экспорта
-const exportFrom = ref('')
-const exportTo = ref('')
-const exporting = ref(false)
-
-const { data: actions } = await useFetch<string[]>('/api/admin/audit/actions')
-
-const { data, refresh } = await useFetch<AuditResponse>('/api/admin/audit', {
-  query: computed(() => ({
-    action: actionFilter.value || undefined,
-    page: page.value,
-    limit: PAGE_SIZE,
-  })),
-})
-
-const actionOptions = computed(() => [
-  { value: '', label: 'Все действия' },
-  ...(actions.value || []).map((a) => ({ value: a, label: a })),
-])
-
-watch(actionFilter, () => {
-  if (page.value !== 1) {
-    page.value = 1
-  } else {
-    refresh()
-  }
-})
-
-watch(page, () => refresh())
-
-const totalPages = computed(() => data.value?.totalPages || 1)
-const total = computed(() => data.value?.total || 0)
-
-const pageNumbers = computed<(number | '…')[]>(() => {
-  const total = totalPages.value
-  const current = page.value
-  if (total <= 7) return Array.from({ length: total }, (_, i) => i + 1)
-
-  const result: (number | '…')[] = [1]
-  const left = Math.max(2, current - 1)
-  const right = Math.min(total - 1, current + 1)
-
-  if (left > 2) result.push('…')
-  for (let i = left; i <= right; i++) result.push(i)
-  if (right < total - 1) result.push('…')
-  result.push(total)
-
-  return result
-})
-
-function goTo(p: number) {
-  if (p < 1 || p > totalPages.value) return
-  page.value = p
-}
-
-function onPageClick(p: number) {
-  goTo(p)
-  if (import.meta.client) window.scrollTo({ top: 0, behavior: 'smooth' })
-}
-
-function exportUrl(format: 'csv' | 'json'): string {
-  const params = new URLSearchParams({ format })
-  if (exportFrom.value) {
-    // datetime-local → ISO
-    const d = new Date(exportFrom.value)
-    if (!isNaN(d.getTime())) params.set('from', d.toISOString())
-  }
-  if (exportTo.value) {
-    const d = new Date(exportTo.value)
-    if (!isNaN(d.getTime())) params.set('to', d.toISOString())
-  }
-  return `/api/admin/audit/export?${params.toString()}`
-}
-
-function onExportClick() {
-  exporting.value = true
-  // Сбрасываем через 2 сек — пользователь уже кликнул по ссылке
-  setTimeout(() => {
-    exporting.value = false
-  }, 2000)
-}
+const {
+  data, actionFilter, actionOptions, total, totalPages, page,
+  pageNumbers, onPageClick, exportFrom, exportTo, exportUrl,
+} = useAdminAudit()
 </script>
 
 <template>
@@ -120,39 +20,16 @@ function onExportClick() {
       <div class="export-bar__dates">
         <label class="export-bar__field">
           <span>С</span>
-          <input
-            v-model="exportFrom"
-            type="datetime-local"
-            class="export-bar__input"
-          />
+          <input v-model="exportFrom" type="datetime-local" class="export-bar__input" />
         </label>
         <label class="export-bar__field">
           <span>По</span>
-          <input
-            v-model="exportTo"
-            type="datetime-local"
-            class="export-bar__input"
-          />
+          <input v-model="exportTo" type="datetime-local" class="export-bar__input" />
         </label>
       </div>
-
       <div class="export-bar__actions">
-        <a
-          :href="exportUrl('csv')"
-          class="export-btn"
-          download
-          @click="onExportClick"
-        >
-          Экспорт CSV
-        </a>
-        <a
-          :href="exportUrl('json')"
-          class="export-btn"
-          download
-          @click="onExportClick"
-        >
-          Экспорт JSON
-        </a>
+        <a :href="exportUrl('csv')" class="export-btn" download>Экспорт CSV</a>
+        <a :href="exportUrl('json')" class="export-btn" download>Экспорт JSON</a>
       </div>
     </div>
 
@@ -176,7 +53,6 @@ function onExportClick() {
             <code v-if="l.metadata">{{ JSON.stringify(l.metadata) }}</code>
           </td>
         </tr>
-
         <tr v-if="!data?.logs?.length">
           <td colspan="5" class="empty">Нет записей</td>
         </tr>
@@ -184,35 +60,16 @@ function onExportClick() {
     </table>
 
     <nav v-if="totalPages > 1" class="pagination" aria-label="Страницы журнала">
-      <button
-        class="pagination__btn"
-        :disabled="page === 1"
-        @click="onPageClick(page - 1)"
-      >
-        ← Назад
-      </button>
-
+      <button class="pagination__btn" :disabled="page === 1" @click="onPageClick(page - 1)">← Назад</button>
       <div class="pagination__pages">
         <template v-for="(p, i) in pageNumbers" :key="`${p}-${i}`">
           <span v-if="p === '…'" class="pagination__ellipsis">…</span>
-          <button
-            v-else
-            class="pagination__btn"
-            :class="{ 'pagination__btn--active': p === page }"
-            @click="onPageClick(p)"
-          >
+          <button v-else class="pagination__btn" :class="{ 'pagination__btn--active': p === page }" @click="onPageClick(p)">
             {{ p }}
           </button>
         </template>
       </div>
-
-      <button
-        class="pagination__btn"
-        :disabled="page === totalPages"
-        @click="onPageClick(page + 1)"
-      >
-        Вперёд →
-      </button>
+      <button class="pagination__btn" :disabled="page === totalPages" @click="onPageClick(page + 1)">Вперёд →</button>
     </nav>
 
     <div v-if="totalPages > 1" class="pagination__info">

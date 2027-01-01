@@ -1,72 +1,10 @@
 <script setup lang="ts">
 definePageMeta({ middleware: 'auth' })
 
-const route = useRoute()
-const { user, fetchUser } = useAuth()
-
-const returnTo = computed(() => {
-  const v = route.query.return_to
-  if (typeof v === 'string' && v.startsWith('/')) return v
-  return '/'
-})
-
-onMounted(async () => {
-  if (!user.value) await fetchUser()
-  if (user.value && !user.value.mustChangePassword) {
-    await navigateTo(returnTo.value)
-  }
-})
-
-const password = ref('')
-const password2 = ref('')
-const error = ref('')
-const passwordError = ref('')
-const password2Error = ref('')
-const loading = ref(false)
-
-function validate(): boolean {
-  passwordError.value = ''
-  password2Error.value = ''
-
-  let ok = true
-
-  if (!password.value) {
-  passwordError.value = 'Введите пароль'
-  ok = false
-} else {
-  const err = validatePassword(password.value)
-  if (err) {
-    passwordError.value = err
-    ok = false
-  }
-}
-
-  if (password.value !== password2.value) {
-    password2Error.value = 'Пароли не совпадают'
-    ok = false
-  }
-
-  return ok
-}
-
-async function submit() {
-  error.value = ''
-  if (!validate()) return
-
-  loading.value = true
-  try {
-    await $fetch('/api/account/password/force-change', {
-      method: 'POST',
-      body: { password: password.value },
-    })
-    await fetchUser()
-    await navigateTo(returnTo.value)
-  } catch (e: any) {
-    error.value = e?.data?.message || e?.message || 'Не удалось сменить пароль'
-  } finally {
-    loading.value = false
-  }
-}
+const {
+  password, password2, error, passwordError, password2Error,
+  loading, submit,
+} = useForcePassword()
 </script>
 
 <template>
@@ -77,23 +15,10 @@ async function submit() {
         Для продолжения работы необходимо сменить пароль, установленный
         администратором при первой инициализации.
       </p>
-
       <form class="force__form" @submit.prevent="submit" novalidate>
-        <UiInput
-          v-model="password"
-          type="password"
-          placeholder="Новый пароль"
-          :error="passwordError"
-        />
-        <UiInput
-          v-model="password2"
-          type="password"
-          placeholder="Повторите пароль"
-          :error="password2Error"
-        />
-
+        <UiInput v-model="password" type="password" placeholder="Новый пароль" :error="passwordError" />
+        <UiInput v-model="password2" type="password" placeholder="Повторите пароль" :error="password2Error" />
         <p v-if="error" class="force__error">{{ error }}</p>
-
         <UiButton type="submit" :loading="loading" block>Сменить пароль</UiButton>
       </form>
     </div>
