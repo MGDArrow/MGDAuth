@@ -1,0 +1,39 @@
+# Dependencies
+node_modules
+
+# Nitro / Nuxt build
+.nuxt
+.output
+.data
+.nitro
+.cache
+dist
+
+# Logs
+logs
+*.log
+
+# VCS / IDE
+.git
+.gitignore
+.fleet
+.idea
+.DS_Store
+
+# Env
+.env
+.env.*
+!.env.example
+
+# Repomix
+repomix-output.*.xml
+.repomixignore
+
+# Docker / CI
+Dockerfile
+.dockerignore
+.github
+
+# Docs
+README.md
+*.md
