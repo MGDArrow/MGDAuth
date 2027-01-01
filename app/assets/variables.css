@@ -1,0 +1,88 @@
+/* app/assets/variables.css — только тёмная тема */
+:root {
+  /* Primary (Nuxt-green) */
+  --color-primary-100: rgba(0, 220, 130, 0.12);
+  --color-primary-500: #00dc82;
+  --color-primary-700: #00b36b;
+
+  /* Neutrals */
+  --color-neutral-0:   #ffffff;
+  --color-neutral-50:  #fafafa;
+  --color-neutral-100: #f4f4f5;
+  --color-neutral-200: #e4e4e7;
+  --color-neutral-300: #d4d4d8;
+  --color-neutral-400: #a1a1aa;
+  --color-neutral-500: #71717a;
+  --color-neutral-600: #52525b;
+  --color-neutral-700: #3f3f46;
+  --color-neutral-800: #27272a;
+  --color-neutral-900: #18181b;
+  --color-neutral-950: #09090b;
+
+  /* Error */
+  --color-error-500: #ef4444;
+  --color-error-700: #b91c1c;
+
+  /* Semantic */
+  --color-bg-base:        #0c0c0e;
+  --color-bg-subtle:      #141417;
+  --color-bg-muted:       #1e1e23;
+  --color-bg-elevated:    #242429;
+
+  --color-text-primary:   #fafafa;
+  --color-text-secondary: #a1a1aa;
+  --color-text-muted:     #71717a;
+  --color-text-inverse:   #09090b;
+
+  --color-border-default: #27272a;
+  --color-border-strong:  #3f3f46;
+  --color-border-focus:   #00dc82;
+
+  /* Spacing */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-8: 32px;
+
+  /* Typography */
+  --font-size-xs:   11px;
+  --font-size-sm:   13px;
+  --font-size-md:   15px;
+  --font-size-lg:   17px;
+  --font-size-xl:   20px;
+  --font-size-2xl:  24px;
+  --font-size-3xl:  30px;
+
+  --font-weight-regular:  400;
+  --font-weight-medium:   500;
+  --font-weight-semibold: 600;
+
+  --font-line-tight:  1.2;
+  --font-line-normal: 1.5;
+
+  --font-family-base: 'Inter', system-ui, sans-serif;
+  --font-family-mono: 'JetBrains Mono', monospace;
+
+  /* Radius */
+  --radius-sm:   6px;
+  --radius-md:   8px;
+  --radius-lg:   12px;
+  --radius-full: 9999px;
+
+  /* Shadows */
+  --shadow-sm: 0 1px 4px rgba(0, 0, 0, 0.4);
+  --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.5);
+  --shadow-lg: 0 8px 24px rgba(0, 0, 0, 0.6);
+
+  /* Z-index */
+  --z-modal: 400;
+
+  /* Transitions */
+  --transition-fast: 150ms ease;
+
+  /* Containers */
+  --container-sm: 640px;
+  --container-lg: 1200px;
+}

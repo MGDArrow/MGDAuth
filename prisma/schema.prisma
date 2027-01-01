@@ -1,0 +1,297 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String  @id @default(cuid())
+  email         String? @unique
+  emailVerified Boolean @default(false)
+  name          String?
+  passwordHash  String?
+  phone         String?
+  isMainAdmin   Boolean @default(false)
+  isActive      Boolean @default(true)
+
+  // 🔒 Security
+  failedLoginAttempts Int       @default(0)
+  lockedUntil         DateTime?
+  mustChangePassword  Boolean   @default(false)
+  passwordChangedAt   DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  oauthAccounts           OAuthAccount[]
+  sessions                Session[]
+  roles                   UserSiteRole[]
+  authCodes               AuthorizationCode[]
+  consents                Consent[]
+  refreshTokens           RefreshToken[]
+  pendingAuthorizations   PendingAuthorization[]
+  auditLogs               AuditLog[]
+  totpCredential          TotpCredential?
+  passkeys                PasskeyCredential[]
+  mfaPendingSessions      MfaPendingSession[]
+  passwordResetTokens     PasswordResetToken[]
+  emailVerificationTokens EmailVerificationToken[]
+
+  @@map("users")
+}
+
+model OAuthAccount {
+  id             String   @id @default(cuid())
+  userId         String
+  provider       String
+  providerUserId String
+  email          String?
+  name           String?
+  createdAt      DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerUserId])
+  @@index([userId])
+  @@map("oauth_accounts")
+}
+
+model Site {
+  id           String   @id @default(cuid())
+  name         String
+  slug         String   @unique
+  domain       String?
+  redirectUris String[]
+  clientId     String   @unique
+  clientSecret String
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  roles                 UserSiteRole[]
+  authCodes             AuthorizationCode[]
+  consents              Consent[]
+  refreshTokens         RefreshToken[]
+  pendingAuthorizations PendingAuthorization[]
+
+  @@map("sites")
+}
+
+model UserSiteRole {
+  id        String   @id @default(cuid())
+  userId    String
+  siteId    String
+  role      SiteRole
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  site Site @relation(fields: [siteId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, siteId])
+  @@index([siteId])
+  @@map("user_site_roles")
+}
+
+enum SiteRole {
+  USER
+  MANAGER
+  ADMIN
+}
+
+model Session {
+  id        String   @id @default(cuid())
+  userId    String
+  tokenHash String   @unique
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  userAgent String?
+  ip        String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("sessions")
+}
+
+model AuthorizationCode {
+  id                  String    @id @default(cuid())
+  code                String    @unique
+  userId              String
+  siteId              String
+  redirectUri         String
+  scope               String
+  nonce               String?
+  codeChallenge       String?
+  codeChallengeMethod String?
+  expiresAt           DateTime
+  usedAt              DateTime?
+  createdAt           DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  site Site @relation(fields: [siteId], references: [id], onDelete: Cascade)
+
+  @@index([siteId])
+  @@map("authorization_codes")
+}
+
+model Consent {
+  id        String   @id @default(cuid())
+  userId    String
+  siteId    String
+  scopes    String[]
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  site Site @relation(fields: [siteId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, siteId])
+  @@map("consents")
+}
+
+model RefreshToken {
+  id         String    @id @default(cuid())
+  tokenHash  String    @unique
+  userId     String
+  siteId     String
+  scope      String
+  expiresAt  DateTime
+  usedAt     DateTime?
+  revokedAt  DateTime?
+  replacedBy String?
+  createdAt  DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  site Site @relation(fields: [siteId], references: [id], onDelete: Cascade)
+
+  @@index([userId, siteId])
+  @@index([expiresAt])
+  @@map("refresh_tokens")
+}
+
+model PendingAuthorization {
+  id                  String   @id @default(cuid())
+  userId              String
+  siteId              String
+  responseType        String
+  redirectUri         String
+  scope               String
+  state               String?
+  nonce               String?
+  codeChallenge       String?
+  codeChallengeMethod String?
+  expiresAt           DateTime
+  createdAt           DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  site Site @relation(fields: [siteId], references: [id], onDelete: Cascade)
+
+  @@map("pending_authorizations")
+}
+
+model SigningKey {
+  id            String    @id @default(cuid())
+  kid           String    @unique
+  publicKey     String
+  privateKey    String
+  algorithm     String    @default("RS256")
+  active        Boolean   @default(true)
+  current       Boolean   @default(false)
+  deactivatedAt DateTime? // момент, когда ключ перестал быть current (начало grace-периода)
+  createdAt     DateTime  @default(now())
+
+  @@map("signing_keys")
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  userId    String?
+  action    String
+  metadata  Json?
+  ip        String?
+  userAgent String?
+  createdAt DateTime @default(now())
+
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([userId])
+  @@index([action])
+  @@index([createdAt])
+  @@map("audit_logs")
+}
+
+model TotpCredential {
+  id            String    @id @default(cuid())
+  userId        String    @unique
+  secret        String
+  verified      Boolean   @default(false)
+  recoveryCodes String[]  @default([]) // 🆕 хеши одноразовых кодов
+  createdAt     DateTime  @default(now())
+  verifiedAt    DateTime?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("totp_credentials")
+}
+
+model PasskeyCredential {
+  id           String    @id @default(cuid())
+  userId       String
+  credentialId String    @unique
+  publicKey    Bytes
+  counter      BigInt    @default(0)
+  transports   String[]  @default([])
+  name         String?
+  createdAt    DateTime  @default(now())
+  lastUsedAt   DateTime?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("passkey_credentials")
+}
+
+model MfaPendingSession {
+  id        String   @id @default(cuid())
+  tokenHash String   @unique
+  userId    String
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("mfa_pending_sessions")
+}
+
+// 🆕 Восстановление пароля
+model PasswordResetToken {
+  id        String    @id @default(cuid())
+  userId    String
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("password_reset_tokens")
+}
+
+// 🆕 Верификация email
+model EmailVerificationToken {
+  id        String    @id @default(cuid())
+  userId    String
+  email     String
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("email_verification_tokens")
+}
